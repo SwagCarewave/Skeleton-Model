@@ -13,6 +13,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from csipose.calibration import recording_offset
 from csipose.metrics import MIN_WEIGHT, evaluate_arrays, posture_confusion, predict_session
 from csipose.model import load_checkpoint
 from csipose.sessions import ACTIVITIES, OUT
@@ -26,11 +27,11 @@ def rescore_folds(names):
     for n in names:
         path = OUT / "runs" / n / "result.json"
         saved = json.load(open(path))
-        model, _ = load_checkpoint(OUT / "runs" / n / "model.pt")
-        holdout = saved["args"]["holdout"]
+        model, ckpt = load_checkpoint(OUT / "runs" / n / "model.pt")
+        holdout = saved["args"].get("val") or saved["args"]["holdout"]
         with np.load(OUT / "dataset" / f"session{holdout}.npz") as z:
             d = {k: z[k] for k in ("X", "Y", "W", "activity", "event", "t")}
-        pose, probs = predict_session(model, d["X"] - d["X"][:CALIB_FRAMES].mean(0, keepdims=True))
+        pose, probs = predict_session(model, d["X"] - recording_offset(d["X"], ckpt["args"]))
         saved["result"] = evaluate_arrays(pose, probs, d, model.pose_mean.numpy())
         json.dump(saved, open(path, "w"), indent=1)
         print(f"rescored {n}", flush=True)
@@ -84,9 +85,9 @@ def stats(p, y, mask):
 
 
 def evaluate_test(run):
-    model, _ = load_checkpoint(OUT / "runs" / run / "model.pt")
+    model, ckpt = load_checkpoint(OUT / "runs" / run / "model.pt")
     z = np.load(OUT / "dataset" / "test.npz")
-    X = z["X"] - z["X"][:CALIB_FRAMES].mean(0, keepdims=True)
+    X = z["X"] - recording_offset(z["X"], ckpt["args"])  # test1 was recorded on the training day
     y, w = z["Y"], z["W"]
     pose, probs = predict_session(model, X)
     valid = (w > MIN_WEIGHT) & (np.arange(len(y)) >= 64)[:, None]

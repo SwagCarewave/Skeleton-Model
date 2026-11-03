@@ -23,6 +23,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from csipose.calibration import empty_room_baseline
 from csipose.csi_format import MAGIC, iter_file_packets
 from csipose.model import load_checkpoint
 from csipose.realtime import StreamingPipeline
@@ -39,7 +40,8 @@ def draw(background, out, pipeline, latency_ms):
     img = background.copy()
     scale = VIEW[0] / 1920.0
     if pipeline.calibrating:
-        cv2.putText(img, f"Calibrating: stand still ({pipeline.calib_progress * 100:.0f}%)", (20, 40), 0, 0.9, (0, 200, 255), 2)
+        text = "Starting" if pipeline.fixed_offset else "Calibrating: stand still"
+        cv2.putText(img, f"{text} ({pipeline.calib_progress * 100:.0f}%)", (20, 40), 0, 0.9, (0, 200, 255), 2)
         return img
     if out is None:
         return img
@@ -206,11 +208,12 @@ def main():
     ap.add_argument("--record", help="with --udp: save the received packets into this folder as one-minute .bin files")
     ap.add_argument("--keep-minutes", type=float, default=10, help="with --record: delete files older than this")
     ap.add_argument("--forward", help="with --udp: host:port to send a copy of every datagram to, e.g. the AWS server")
+    ap.add_argument("--empty-room", help="for an empty-room calibrated model (v4): today's empty-room recording (.bin)")
     ap.add_argument("--late", type=float, default=0.1, help="seconds to wait for late packets before a time bin is used")
     ap.add_argument("--send")
     ap.add_argument("--udp", type=int)
     ap.add_argument("--speed", type=float, default=1.0, help="replay speed; 0 = as fast as possible")
-    ap.add_argument("--model", default=str(OUT / "runs" / "v3_posture" / "model.pt"))
+    ap.add_argument("--model", default=str(OUT / "runs" / "v5_drift" / "model.pt"))
     ap.add_argument("--no-window", action="store_true")
     ap.add_argument("--save-video")
     ap.add_argument("--save-json")
@@ -224,8 +227,14 @@ def main():
         return
 
     torch.set_num_threads(a.threads)
-    model, _ = load_checkpoint(a.model)
-    pipe = StreamingPipeline(model, late_s=a.late if not a.replay else 0.03)
+    model, ckpt = load_checkpoint(a.model)
+    offset = None
+    if ckpt["args"].get("norm") == "empty":
+        if not a.empty_room:
+            raise SystemExit("this model is calibrated with an empty room: give today's empty-room .bin with --empty-room")
+        offset = empty_room_baseline(str(Path(a.empty_room).resolve()))
+        print(f"empty-room calibration from {a.empty_room}", flush=True)
+    pipe = StreamingPipeline(model, late_s=a.late if not a.replay else 0.03, offset=offset)
     bg_path = ROOT / "weights" / "reference_view.jpg"
     bg = cv2.imread(str(bg_path)) if bg_path.exists() else None
     background = cv2.resize(bg, VIEW) if bg is not None else np.full((VIEW[1], VIEW[0], 3), 40, np.uint8)

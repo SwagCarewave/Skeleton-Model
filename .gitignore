@@ -14,6 +14,10 @@ outputs/runs/*
 outputs/runs/v3_posture/*
 !outputs/runs/v3_posture/model.pt
 !outputs/runs/v3_posture/result.json
+!outputs/runs/v5_drift/
+outputs/runs/v5_drift/*
+!outputs/runs/v5_drift/model.pt
+!outputs/runs/v5_drift/result.json
 
 # pose detector weights are downloaded by ultralytics (AGPL-3.0)
 weights/*.pt

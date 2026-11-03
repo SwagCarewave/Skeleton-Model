@@ -1,0 +1,321 @@
+{
+ "args": {
+  "holdout": 0,
+  "train": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "val": 5,
+  "val_every": 2,
+  "motion_input": true,
+  "posture_head": true,
+  "confusion_weight": 1.0,
+  "name": "v5_drift",
+  "norm": "empty",
+  "empty_file": "data/csi/17_n6_empty_raw.bin",
+  "drift_aug": 2.5,
+  "drift_sessions": [
+   1,
+   2,
+   3
+  ],
+  "epochs": 20,
+  "steps_per_epoch": 200,
+  "batch": 48,
+  "lr": 0.001,
+  "weight_decay": 0.01,
+  "hidden": 128,
+  "dropout": 0.25,
+  "noise": 0.2,
+  "link_drop": 0.1,
+  "act_weight": 0.3,
+  "threads": 4,
+  "seed": 0
+ },
+ "result": {
+  "overall": {
+   "mpjpe_px": 32.3,
+   "pck50": 0.804,
+   "pck100": 0.95,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2225,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.888
+  },
+  "by_activity": {
+   "stand": {
+    "mpjpe_px": 13.8,
+    "pck50": 0.986,
+    "pck100": 0.997,
+    "joints": 35423
+   },
+   "walk": {
+    "mpjpe_px": 43.4,
+    "pck50": 0.719,
+    "pck100": 0.905,
+    "joints": 18611
+   },
+   "fall": {
+    "mpjpe_px": 25.0,
+    "pck50": 0.935,
+    "pck100": 0.999,
+    "joints": 1078
+   },
+   "lie": {
+    "mpjpe_px": 36.9,
+    "pck50": 0.758,
+    "pck100": 0.967,
+    "joints": 19479
+   },
+   "slow_lie": {
+    "mpjpe_px": 45.3,
+    "pck50": 0.652,
+    "pck100": 0.928,
+    "joints": 8767
+   },
+   "other": {
+    "mpjpe_px": 53.0,
+    "pck50": 0.572,
+    "pck100": 0.869,
+    "joints": 12092
+   }
+  },
+  "baseline_mean_pose": {
+   "stand": {
+    "mpjpe_px": 114.0,
+    "pck50": 0.174,
+    "pck100": 0.516,
+    "joints": 35423
+   },
+   "walk": {
+    "mpjpe_px": 187.1,
+    "pck50": 0.047,
+    "pck100": 0.23,
+    "joints": 18611
+   },
+   "fall": {
+    "mpjpe_px": 226.0,
+    "pck50": 0.005,
+    "pck100": 0.035,
+    "joints": 1078
+   },
+   "lie": {
+    "mpjpe_px": 248.0,
+    "pck50": 0.071,
+    "pck100": 0.116,
+    "joints": 19479
+   },
+   "slow_lie": {
+    "mpjpe_px": 207.0,
+    "pck50": 0.037,
+    "pck100": 0.106,
+    "joints": 8767
+   },
+   "other": {
+    "mpjpe_px": 147.2,
+    "pck50": 0.088,
+    "pck100": 0.346,
+    "joints": 12092
+   }
+  },
+  "activity": {
+   "stand": {
+    "recall": 0.915,
+    "precision": 0.96,
+    "f1": 0.937
+   },
+   "walk": {
+    "recall": 0.985,
+    "precision": 0.746,
+    "f1": 0.849
+   },
+   "fall": {
+    "recall": 0.783,
+    "precision": 0.943,
+    "f1": 0.856
+   },
+   "lie": {
+    "recall": 0.98,
+    "precision": 0.954,
+    "f1": 0.967
+   },
+   "slow_lie": {
+    "recall": 0.932,
+    "precision": 0.951,
+    "f1": 0.941
+   },
+   "other": {
+    "recall": 0.639,
+    "precision": 0.983,
+    "f1": 0.775
+   }
+  },
+  "fall_events": {
+   "events": 3,
+   "detected": 3,
+   "false_alarms": 0,
+   "false_per_hour": 0.0,
+   "mean_delay_s": 0.58
+  }
+ },
+ "best_epoch": 20,
+ "val_history": [
+  {
+   "epoch": 2,
+   "score": 0.66,
+   "mpjpe_px": 49.2,
+   "pck50": 0.686,
+   "pck100": 0.881,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.0,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2353,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.832
+  },
+  {
+   "epoch": 4,
+   "score": 0.555,
+   "mpjpe_px": 42.7,
+   "pck50": 0.735,
+   "pck100": 0.905,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.002,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2247,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.876
+  },
+  {
+   "epoch": 6,
+   "score": 0.482,
+   "mpjpe_px": 37.3,
+   "pck50": 0.767,
+   "pck100": 0.933,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.0,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2179,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.891
+  },
+  {
+   "epoch": 8,
+   "score": 0.473,
+   "mpjpe_px": 36.9,
+   "pck50": 0.754,
+   "pck100": 0.938,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.0,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2138,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.896
+  },
+  {
+   "epoch": 10,
+   "score": 0.487,
+   "mpjpe_px": 37.5,
+   "pck50": 0.758,
+   "pck100": 0.928,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2219,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.89
+  },
+  {
+   "epoch": 12,
+   "score": 0.456,
+   "mpjpe_px": 33.7,
+   "pck50": 0.791,
+   "pck100": 0.946,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.003,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2150,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.887
+  },
+  {
+   "epoch": 14,
+   "score": 0.45,
+   "mpjpe_px": 32.9,
+   "pck50": 0.794,
+   "pck100": 0.947,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2197,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.881
+  },
+  {
+   "epoch": 16,
+   "score": 0.441,
+   "mpjpe_px": 32.7,
+   "pck50": 0.802,
+   "pck100": 0.948,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2232,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.888
+  },
+  {
+   "epoch": 18,
+   "score": 0.444,
+   "mpjpe_px": 32.6,
+   "pck50": 0.799,
+   "pck100": 0.949,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2225,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.884
+  },
+  {
+   "epoch": 20,
+   "score": 0.437,
+   "mpjpe_px": 32.3,
+   "pck50": 0.804,
+   "pck100": 0.95,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2225,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.888
+  }
+ ],
+ "seconds": 1945.0719873905182
+}

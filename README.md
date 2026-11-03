@@ -17,9 +17,17 @@ python -m venv .venv
 
 Windows, 프로젝트 폴더 기준입니다. 처음 10초는 보정 시간이므로 **사람이 서서 가만히 있어야 합니다.** ESC로 종료합니다.
 
+기본 모델은 v5(`outputs/runs/v5_drift/model.pt`)이며 **그날 빈 방을 2분 녹화한 파일**로 보정합니다. 날짜나 환경이 바뀌어 생기는 CSI 기본값 차이가 누움 신호보다 커서, 처음 10초 서 있기로 보정하는 v3는 다른 날 눕기·넘어지기를 놓쳤습니다.
+
 ```powershell
+# 0. 시작 전: 방을 비우고 2분 녹화 (수집 프로그램 폴더에서)
+python csi_v2_receiver.py --session empty_today --duration 120 --no-csv
+
 # 실시간 (권장): 수집 프로그램(csi_v2_receiver.py)은 끄고, 모델이 ESP의 UDP 5005번을 직접 받음. 디스크에 아무것도 저장하지 않음
-.venv\Scripts\python.exe scripts\realtime.py --udp 5005
+.venv\Scripts\python.exe scripts\realtime.py --udp 5005 --empty-room <empty_today_raw.bin 경로>
+
+# 이전 모델(v3, 처음 10초 서 있기로 보정)
+.venv\Scripts\python.exe scripts\realtime.py --udp 5005 --model outputs\runs\v3_posture\model.pt
 
 # 모델은 이 노트북에서 돌리고, 받은 패킷을 그대로 서버(AWS 등)에도 복사 전송
 .venv\Scripts\python.exe scripts\realtime.py --udp 5005 --forward <서버IP>:<포트>

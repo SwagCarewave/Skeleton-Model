@@ -12,6 +12,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from csipose.calibration import recording_offset
 from csipose.metrics import predict_session
 from csipose.model import load_checkpoint
 from csipose.sessions import ACTIVITIES, OUT, load_labels, video_path, video_to_pc_offset
@@ -40,9 +41,9 @@ def main():
     a = ap.parse_args()
     torch.set_num_threads(2)
 
-    model, _ = load_checkpoint(OUT / "runs" / a.run / "model.pt")
+    model, ckpt = load_checkpoint(OUT / "runs" / a.run / "model.pt")
     z = np.load(OUT / "dataset" / f"session{a.session}.npz")
-    X = z["X"] - z["X"][:200].mean(0, keepdims=True)
+    X = z["X"] - recording_offset(z["X"], ckpt["args"])
     pose, probs = predict_session(model, X)
     A = np.load(OUT / "camera" / f"session{a.session}.npz")["A"]
     labels = load_labels(a.session)

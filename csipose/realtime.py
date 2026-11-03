@@ -27,8 +27,11 @@ class PoseOutput:
 class StreamingPipeline:
     """Feed packets with push(t, packet), collect finished outputs from drain(now)."""
 
-    def __init__(self, model, smooth=0.35, late_s=0.03):
+    def __init__(self, model, smooth=0.35, late_s=0.03, offset=None):
+        """offset: a known feature shift (e.g. from an empty-room recording). Without it, the first
+        10 s of the stream are the calibration and a person must stand still meanwhile."""
         self.model = model
+        self.fixed_offset = offset is not None
         self.smooth = smooth
         self.late_s = late_s  # wait this long after a bin ends for late packets
         self.dt = 1.0 / FEATURE_HZ
@@ -38,7 +41,7 @@ class StreamingPipeline:
         self.last = np.array(model.feat_mean[None].numpy(), np.float32)[0]
         self.calib = []
         self.calib_frames = int(CALIB_S * FEATURE_HZ)
-        self.offset = None
+        self.offset = None if offset is None else np.asarray(offset, np.float32).reshape(self.last.shape)
         self.history = deque(maxlen=WINDOW)
         self.ema = None
         self.fall_run = 0
@@ -46,10 +49,13 @@ class StreamingPipeline:
 
     @property
     def calibrating(self):
-        return self.offset is None
+        """True until outputs can start: calibration, or filling the first window with a fixed offset."""
+        return self.offset is None or (self.fixed_offset and len(self.history) < WINDOW)
 
     @property
     def calib_progress(self):
+        if self.fixed_offset:
+            return min(1.0, len(self.history) / WINDOW)
         return min(1.0, len(self.calib) / self.calib_frames)
 
     def push(self, t, packet):
@@ -94,7 +100,7 @@ class StreamingPipeline:
             return None
         self.history.append(self.last.copy())
         self.bins_since_infer += 1
-        if not infer:
+        if not infer or (self.fixed_offset and len(self.history) < WINDOW):
             return None
         window = np.stack(self.history)
         with torch.inference_mode():

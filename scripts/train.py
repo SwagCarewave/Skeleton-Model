@@ -14,6 +14,7 @@ import torch
 import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from csipose.calibration import recording_offset
 from csipose.metrics import evaluate_arrays, predict_session
 from csipose.model import WINDOW, CsiPoseNet, save_checkpoint
 from csipose.sessions import ACTIVITIES, OUT, SESSIONS
@@ -29,13 +30,9 @@ def load_session(s):
     return {k: z[k] for k in ("X", "Y", "W", "activity", "event", "t")}
 
 
-def session_offset(X, mode):
-    """Per-session shift of the features. 'calib' uses only what is known live: the first seconds."""
-    if mode == "global":
-        return np.zeros((1, *X.shape[1:]), np.float32)
-    if mode == "session":
-        return X.mean(0, keepdims=True)
-    return X[:int(CALIB_S * 20)].mean(0, keepdims=True)
+def session_offset(X, a):
+    """Per-session shift of the features; see csipose/calibration.py."""
+    return recording_offset(X, vars(a))
 
 
 def val_score(result):
@@ -53,7 +50,7 @@ def run(a):
     eval_id = a.val or a.holdout
     assert eval_id not in train_ids, "the validation session must not be trained on"
     for d in data.values():
-        d["X"] = d["X"] - session_offset(d["X"], a.norm)
+        d["X"] = d["X"] - session_offset(d["X"], a)
 
     Xc = np.concatenate([data[s]["X"] for s in train_ids])
     Yc = np.concatenate([data[s]["Y"] for s in train_ids])
@@ -86,6 +83,16 @@ def run(a):
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.epochs * steps, pct_start=0.1)
     class_w = torch.tensor(np.sqrt(boost), dtype=torch.float32)
     walk_i, lie_i = ACTIVITIES.index("walk"), ACTIVITIES.index("lie")
+    # Real baseline drift: how standing still differs between recordings. Lying is a smaller change
+    # than this drift, so the model must learn to see it through a shifted baseline.
+    drift = None
+    if a.drift_aug:
+        stand_i = ACTIVITIES.index("stand")
+        src = a.drift_sessions or train_ids
+        means = [data[s]["X"][data[s]["activity"] == stand_i].mean(0) for s in src]
+        vecs = [m1 - m2 for i, m1 in enumerate(means) for m2 in means[i + 1:]]
+        drift = torch.tensor(np.stack(vecs) / model.feat_std.numpy(), dtype=torch.float32)
+        print(f"[{a.name}] drift augmentation from sessions {src}: {len(vecs)} vectors, up to x{a.drift_aug}", flush=True)
     tensors = {s: {k: torch.from_numpy(data[s][k]) for k in ("X", "Y", "W", "activity")} for s in train_ids}
 
     def batch():
@@ -119,6 +126,9 @@ def run(a):
                 x = x + torch.randn(x.shape[0], 1, *x.shape[2:]) * a.noise + torch.randn_like(x) * a.noise * 0.25
             else:
                 x = x + torch.randn_like(x) * a.noise
+            if drift is not None:  # one random drift per window, random size and sign
+                pick = drift[torch.randint(len(drift), (x.shape[0],))]
+                x = x + pick[:, None] * (torch.rand(x.shape[0], 1, 1, 1) * 2 - 1) * a.drift_aug
             # randomly silence whole links: packet loss happens in live use
             x = x * (torch.rand(x.shape[0], 1, x.shape[2], 1) > a.link_drop)
             pose, logits = model(x)
@@ -176,7 +186,10 @@ if __name__ == "__main__":
     ap.add_argument("--posture-head", action="store_true")
     ap.add_argument("--confusion-weight", type=float, default=0.0)
     ap.add_argument("--name")
-    ap.add_argument("--norm", default="calib", choices=["global", "session", "calib"])
+    ap.add_argument("--norm", default="calib", choices=["global", "session", "calib", "empty"])
+    ap.add_argument("--empty-file", help="with --norm empty: empty-room recording of the training day")
+    ap.add_argument("--drift-aug", type=float, default=0.0, help="add real between-recording drift, up to this many times")
+    ap.add_argument("--drift-sessions", type=int, nargs="*", help="sessions whose differences define the drift (default: train)")
     ap.add_argument("--epochs", type=int, default=25)
     ap.add_argument("--steps-per-epoch", type=int, default=200)
     ap.add_argument("--batch", type=int, default=48)
