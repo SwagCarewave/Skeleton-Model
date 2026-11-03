@@ -30,6 +30,9 @@ class StreamingPipeline:
     def __init__(self, model, smooth=0.35, late_s=0.03, offset=None):
         """offset: a known feature shift (e.g. from an empty-room recording). Without it, the first
         10 s of the stream are the calibration and a person must stand still meanwhile."""
+        if getattr(model, "norm", "calib") == "empty" and offset is None:
+            raise ValueError("this model (v5) needs offset=empty_room_baseline(<today's empty-room .bin>); "
+                             "the 10 s stand-still calibration would give wrong results")
         self.model = model
         self.fixed_offset = offset is not None
         self.smooth = smooth

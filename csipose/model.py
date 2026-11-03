@@ -102,4 +102,5 @@ def load_checkpoint(path, map_location="cpu"):
                        motion_input=args.get("motion_input", False), posture_head=args.get("posture_head", False))
     model.load_state_dict(ckpt["state"])
     model.eval()
+    model.norm = args.get("norm", "calib")  # how its input must be calibrated, see calibration.py
     return model, ckpt
