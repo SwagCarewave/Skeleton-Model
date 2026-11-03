@@ -1,0 +1,12 @@
+# live inference: numpy, torch, opencv-python, imageio-ffmpeg (saved videos as H.264)
+numpy==2.2.6
+torch==2.14.0
+opencv-python==5.0.0.93
+imageio-ffmpeg==0.8.0
+# rebuilding the dataset and training
+scipy==1.15.3
+pandas==2.3.3
+ultralytics==8.4.198
+# report
+matplotlib==3.10.9
+reportlab==5.1.0
