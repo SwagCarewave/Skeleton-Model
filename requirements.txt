@@ -6,6 +6,7 @@ imageio-ffmpeg==0.8.0
 # rebuilding the dataset and training
 scipy==1.15.3
 pandas==2.3.3
+scikit-learn==1.7.2   # scripts/adapt.py: 영역 안 사람 감지 판별기(v7)
 ultralytics==8.4.198
 # report
 matplotlib==3.10.9
