@@ -1,0 +1,74 @@
+{
+ "sync": {
+  "video_start_s": 6.45,
+  "peak": 0.4410040855885011,
+  "runner_up": 0.08086337455603615
+ },
+ "assumed_camera": {
+  "all": {
+   "mpjpe_px": 53.6,
+   "pck50": 0.658,
+   "pck100": 0.892,
+   "joints": 105229
+  },
+  "upright": {
+   "mpjpe_px": 32.1,
+   "pck50": 0.86,
+   "pck100": 0.948,
+   "joints": 52016
+  },
+  "low": {
+   "mpjpe_px": 89.4,
+   "pck50": 0.381,
+   "pck100": 0.8,
+   "joints": 27321
+  }
+ },
+ "fitted_scale_shift": {
+  "scale": 0.994,
+  "shift_px": [
+   -12.800000190734863,
+   7.599999904632568
+  ],
+  "all": {
+   "mpjpe_px": 48.6,
+   "pck50": 0.673,
+   "pck100": 0.881,
+   "joints": 105229
+  },
+  "upright": {
+   "mpjpe_px": 22.9,
+   "pck50": 0.886,
+   "pck100": 0.957,
+   "joints": 52016
+  },
+  "low": {
+   "mpjpe_px": 95.7,
+   "pck50": 0.303,
+   "pck100": 0.729,
+   "joints": 27321
+  }
+ },
+ "baseline_mean_pose": {
+  "all": {
+   "mpjpe_px": 162.7,
+   "pck50": 0.162,
+   "pck100": 0.387,
+   "joints": 105229
+  }
+ },
+ "predicted_activity_share": {
+  "stand": 0.327,
+  "walk": 0.262,
+  "fall": 0.009,
+  "lie": 0.281,
+  "slow_lie": 0.054,
+  "other": 0.067
+ },
+ "posture_confusion": {
+  "walk_while_lying": 0.001,
+  "lying_frames": 2196,
+  "walk_while_own_skeleton_lying": 0.0,
+  "own_lying_frames": 3363
+ }
+}

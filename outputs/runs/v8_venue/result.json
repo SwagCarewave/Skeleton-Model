@@ -1,0 +1,185 @@
+{
+ "day": {
+  "recordings": [
+   {
+    "seconds": 607.9,
+    "empty_window_s": [
+     16.1,
+     134.1
+    ],
+    "plan_start_s": 1.1,
+    "empty_motion": 0.0235,
+    "plan_motion": 0.0287,
+    "labelled_frames": {
+     "stand": 1896,
+     "walk": 1578,
+     "fall": 80,
+     "lie": 1236,
+     "slow_lie": 0,
+     "other": 350
+    },
+    "presence_frames": {
+     "absent": 3917,
+     "present": 6760
+    }
+   },
+   {
+    "seconds": 548.6,
+    "empty_window_s": [
+     16.2,
+     134.2
+    ],
+    "plan_start_s": 1.2,
+    "empty_motion": 0.0195,
+    "plan_motion": 0.0329,
+    "labelled_frames": {
+     "stand": 568,
+     "walk": 3816,
+     "fall": 0,
+     "lie": 905,
+     "slow_lie": 359,
+     "other": 280
+    },
+    "presence_frames": {
+     "absent": 2741,
+     "present": 7492
+    }
+   }
+  ]
+ },
+ "before": {
+  "day_check": {
+   "stand": {
+    "frames": 705,
+    "recall": 0.972
+   },
+   "walk": {
+    "frames": 1094,
+    "recall": 0.862
+   },
+   "lie": {
+    "frames": 501,
+    "recall": 1.0
+   },
+   "slow_lie": {
+    "frames": 119,
+    "recall": 0.042
+   },
+   "other": {
+    "frames": 140,
+    "recall": 0.814
+   },
+   "fall_alarms": {
+    "total": 0,
+    "during_fall_or_lie": 0
+   },
+   "upright_called_low": 0.0,
+   "lie_called_upright": 0.0
+  },
+  "val_session": {
+   "mpjpe_px": 34.8,
+   "pck50": 0.778,
+   "pck100": 0.942,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2152,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.886
+  }
+ },
+ "after": {
+  "epoch": 6,
+  "day_check": {
+   "stand": {
+    "frames": 705,
+    "recall": 0.991
+   },
+   "walk": {
+    "frames": 1094,
+    "recall": 0.878
+   },
+   "lie": {
+    "frames": 501,
+    "recall": 1.0
+   },
+   "slow_lie": {
+    "frames": 119,
+    "recall": 0.79
+   },
+   "other": {
+    "frames": 140,
+    "recall": 0.864
+   },
+   "fall_alarms": {
+    "total": 0,
+    "during_fall_or_lie": 0
+   },
+   "upright_called_low": 0.0,
+   "lie_called_upright": 0.0
+  },
+  "val_session": {
+   "mpjpe_px": 32.2,
+   "pck50": 0.8,
+   "pck100": 0.95,
+   "joints": 95450,
+   "baseline_mpjpe_px": 169.6,
+   "walk_while_lying": 0.001,
+   "lying_frames": 2428,
+   "walk_while_own_skeleton_lying": 0.0,
+   "own_lying_frames": 2237,
+   "lie_while_walking": 0.0,
+   "macro_f1": 0.887
+  }
+ },
+ "presence": {
+  "train": {
+   "absent_frames": 6317,
+   "present_frames": 10961,
+   "absent_correct": 1.0,
+   "present_correct": 0.984
+  },
+  "check": {
+   "absent_frames": 341,
+   "present_frames": 3291,
+   "absent_correct": 1.0,
+   "present_correct": 0.988
+  },
+  "mean_score_threshold_check": {
+   "0.04": {
+    "absent_correct": 0.0,
+    "present_correct": 1.0
+   },
+   "0.06": {
+    "absent_correct": 0.026,
+    "present_correct": 1.0
+   },
+   "0.08": {
+    "absent_correct": 1.0,
+    "present_correct": 0.985
+   },
+   "0.1": {
+    "absent_correct": 1.0,
+    "present_correct": 0.778
+   },
+   "0.12": {
+    "absent_correct": 1.0,
+    "present_correct": 0.273
+   }
+  },
+  "mean_score_by_label": {
+   "absent": [
+    0.03,
+    0.0473,
+    0.0765
+   ],
+   "present": [
+    0.0816,
+    0.1085,
+    0.1414
+   ]
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "model": {
+  "weights": [
+   1.31389,
+   6.71929,
+   1.02864,
+   2.8743,
+   2.46156,
+   2.07493,
+   4.895,
+   12.77193,
+   6.06948,
+   5.29196,
+   6.70517,
+   5.19308,
+   1.75791,
+   6.42817,
+   2.43228,
+   0.06408,
+   12.43816,
+   1.54239,
+   4.32672,
+   -0.27925,
+   3.0965,
+   6.47869,
+   6.91206,
+   4.52154,
+   8.04084,
+   2.77385,
+   5.57506,
+   2.03043,
+   0.49131,
+   7.56803
+  ],
+  "bias": -9.18886,
+  "avg_sec": 0.5
+ },
+ "train": {
+  "absent_frames": 6317,
+  "present_frames": 10961,
+  "absent_correct": 1.0,
+  "present_correct": 0.984
+ },
+ "check": {
+  "absent_frames": 341,
+  "present_frames": 3291,
+  "absent_correct": 1.0,
+  "present_correct": 0.988
+ },
+ "mean_score_threshold_check": {
+  "0.04": {
+   "absent_correct": 0.0,
+   "present_correct": 1.0
+  },
+  "0.06": {
+   "absent_correct": 0.026,
+   "present_correct": 1.0
+  },
+  "0.08": {
+   "absent_correct": 1.0,
+   "present_correct": 0.985
+  },
+  "0.1": {
+   "absent_correct": 1.0,
+   "present_correct": 0.778
+  },
+  "0.12": {
+   "absent_correct": 1.0,
+   "present_correct": 0.273
+  }
+ },
+ "mean_score_by_label": {
+  "absent": [
+   0.03,
+   0.0473,
+   0.0765
+  ],
+  "present": [
+   0.0816,
+   0.1085,
+   0.1414
+  ]
+ }
+}

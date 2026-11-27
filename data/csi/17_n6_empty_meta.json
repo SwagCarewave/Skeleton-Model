@@ -1,0 +1,22 @@
+{
+  "command": [
+    "--session",
+    "n6_empty",
+    "--duration",
+    "120"
+  ],
+  "started": "2026-11-01 19:11:43",
+  "stopped": "2026-11-01 19:13:43",
+  "firmware_folder": "fw02",
+  "boards_reporting": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "period_ms": 20,
+  "upload_mode": "window",
+  "channel": 6
+}

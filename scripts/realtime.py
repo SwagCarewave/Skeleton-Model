@@ -11,10 +11,13 @@ recording; nothing about the ESP side changes. A UDP datagram must contain one r
 The first 10 seconds calibrate: the subject should stand still in the room.
 """
 import argparse
+import base64
 import json
 import socket
 import struct
+import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -36,12 +39,18 @@ COLORS = {"stand": (120, 200, 90), "walk": (220, 170, 60), "fall": (40, 40, 240)
           "slow_lie": (40, 170, 240), "other": (150, 150, 150)}
 
 
-def draw(background, out, pipeline, latency_ms):
+def draw(background, out, pipeline, latency_ms, note=None):
     img = background.copy()
     scale = VIEW[0] / 1920.0
-    if pipeline.calibrating:
-        text = "Starting" if pipeline.fixed_offset else "Calibrating: stand still"
-        cv2.putText(img, f"{text} ({pipeline.calib_progress * 100:.0f}%)", (20, 40), 0, 0.9, (0, 200, 255), 2)
+    if not pipeline.running:
+        text, progress = pipeline.status()
+        if note:
+            text, progress = note, 0
+        if progress > 0:
+            text += f" ({min(progress, 1.0) * 100:.0f}%)"
+        cv2.putText(img, text, (20, 40), 0, 0.8, (0, 200, 255), 2, cv2.LINE_AA)
+        if pipeline.running is False and pipeline.phase != "waiting":
+            cv2.putText(img, "C: recalibrate (v3)   E: measure empty room (v5)   ESC: quit", (20, 70), 0, 0.55, (230, 230, 230), 1, cv2.LINE_AA)
         return img
     if out is None:
         return img
@@ -200,6 +209,147 @@ def follow_stream(path, from_start, idle_timeout):
             yield time.time(), None
 
 
+class Speaker:
+    """Spoken announcements through Windows speech (Korean voice if installed). Never blocks."""
+
+    SCRIPT = ("Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+              "try { $s.SelectVoiceByHints('NotSet', 'NotSet', 0, [Globalization.CultureInfo]'ko-KR') } catch {}; "
+              "$s.Rate = 1; while (($l = [Console]::In.ReadLine()) -ne $null) { "
+              "$s.Speak([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($l))) }")
+
+    def __init__(self, enabled=True):
+        self.proc = None
+        if enabled and sys.platform == "win32":
+            try:
+                self.proc = subprocess.Popen(["powershell", "-NoProfile", "-Command", self.SCRIPT], stdin=subprocess.PIPE,
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                self.proc = None
+
+    def say(self, text):
+        print(f"[{time.strftime('%H:%M:%S')}] (voice) {text}", flush=True)
+        if self.proc is not None and self.proc.poll() is None:
+            try:
+                self.proc.stdin.write(base64.b64encode(text.encode("utf-8")) + b"\n")
+                self.proc.stdin.flush()
+            except OSError:
+                pass
+
+    def close(self):
+        if self.proc is not None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(timeout=15)
+            except (OSError, subprocess.TimeoutExpired):
+                self.proc.kill()
+
+
+class Guide:
+    """Voice guidance and the hands-free stand-still calibration.
+
+    Stand-still models (v3): once every link is in (the last board is plugged in), announce, wait
+    calib_delay seconds for the person to reach the centre, then calibrate for 10 s.
+    Empty-room models (v5): the measurement still starts with E; the voice tells when to come back.
+    """
+
+    def __init__(self, pipe, speaker, a):
+        self.pipe, self.speaker, self.a = pipe, speaker, a
+        self.full_since = None   # stream time since when all links have been seen
+        self.calib_at = None     # stream time when the automatic calibration starts
+        self.said_ready = False
+        self.prev_phase = pipe.phase
+        self.low_links_since = None
+        self.last_link_warning = -1e9
+
+    def update(self, t):
+        pipe, a = self.pipe, self.a
+        links = pipe.links_recent(1.0)
+        full = links >= a.calib_links
+        self.full_since = (self.full_since or t) if full else None
+        all_in = self.full_since is not None and t - self.full_since >= 2.0
+
+        if pipe.phase == "waiting" and all_in and not self.said_ready:
+            self.said_ready = True
+            if pipe.needs_empty_room:
+                self.speaker.say("모든 ESP가 연결됐습니다. 준비되면 E 키를 누르고 방에서 나가 주세요.")
+            elif a.auto_stand:
+                self.calib_at = t + a.calib_delay
+                self.speaker.say(f"모든 ESP가 연결됐습니다. {a.calib_delay:.0f}초 후에 보정을 시작합니다. 가운데로 가서 서 주세요.")
+        if self.calib_at is not None and pipe.phase == "waiting" and t >= self.calib_at:
+            self.calib_at = None
+            pipe.request_stand_calibration()
+
+        if pipe.phase != self.prev_phase:
+            self.on_phase(self.prev_phase, pipe.phase)
+            self.prev_phase = pipe.phase
+
+        if pipe.running:  # a board dropping out silently ruins the input
+            low = links < a.calib_links
+            self.low_links_since = (self.low_links_since or t) if low else None
+            if self.low_links_since is not None and t - self.low_links_since > 3 and t - self.last_link_warning > 30:
+                self.last_link_warning = t
+                self.speaker.say(f"ESP 연결이 끊겼습니다. 링크 {links}개만 들어옵니다.")
+
+    def note(self, t):
+        """Screen text that replaces the pipeline status while waiting for the boards or the countdown."""
+        if self.pipe.phase != "waiting":
+            return None
+        if self.calib_at is not None:
+            return f"Calibration starts in {max(0.0, self.calib_at - t):.0f} s: go to the centre and stand still"
+        links = self.pipe.links_recent(1.0)
+        if links < self.a.calib_links:
+            return f"Waiting for the boards: links {links}/30"
+        return None
+
+    def on_phase(self, old, new):
+        say = self.speaker.say
+        if new == "stand_calib":
+            say("보정을 시작합니다. 10초 동안 가만히 서 계세요.")
+        elif new == "empty_wait":
+            say(f"{self.a.empty_wait:.0f}초 안에 방에서 나가 주세요.")
+        elif new == "empty_capture":
+            say(f"빈 방 측정을 시작합니다. {self.a.empty_seconds / 60:.0f}분 동안 들어오지 마세요.")
+        elif old == "stand_calib":
+            say("보정이 끝났습니다. 움직이셔도 됩니다.")
+        elif old == "empty_capture":
+            say("빈 방 측정이 끝났습니다. 들어오셔도 됩니다.")
+
+
+def start_command_reader():
+    """Lines typed in the terminal (c / e + Enter) arrive in the returned list; works without a window."""
+    commands = []
+    if sys.stdin is None or not sys.stdin.isatty():
+        return commands
+
+    def read():
+        for line in sys.stdin:
+            if line.strip():
+                commands.append(line.strip()[0])
+
+    threading.Thread(target=read, daemon=True).start()
+    return commands
+
+
+def handle_key(key, pipe, a):
+    key = key.lower()
+    try:
+        if key == "c":
+            pipe.request_stand_calibration()
+        elif key == "e":
+            pipe.request_empty_room(a.empty_wait, a.empty_seconds)
+            pipe.fixed_offset = False
+    except ValueError as err:
+        print(f"ignored '{key}': {err}", flush=True)
+
+
+def save_empty_room(pipe, a):
+    folder = OUT / "empty_room"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / time.strftime("empty_%Y%m%d_%H%M%S_raw.bin")
+    pipe.save_empty_room(path)
+    return path
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--replay")
@@ -208,7 +358,16 @@ def main():
     ap.add_argument("--record", help="with --udp: save the received packets into this folder as one-minute .bin files")
     ap.add_argument("--keep-minutes", type=float, default=10, help="with --record: delete files older than this")
     ap.add_argument("--forward", help="with --udp: host:port to send a copy of every datagram to, e.g. the AWS server")
-    ap.add_argument("--empty-room", help="for an empty-room calibrated model (v4): today's empty-room recording (.bin)")
+    ap.add_argument("--empty-room", help="v5: today's empty-room recording (.bin). Without it, press E (or type e + Enter) when ready")
+    ap.add_argument("--empty-wait", type=float, default=30, help="v5: seconds to leave the room after pressing E")
+    ap.add_argument("--empty-seconds", type=float, default=120, help="v5: length of the empty-room measurement")
+    ap.add_argument("--auto-calib", action="store_true",
+                    help="v3: calibrate as soon as data arrives instead of waiting for C (always on with --replay)")
+    ap.add_argument("--no-auto-stand", dest="auto_stand", action="store_false",
+                    help="v3: do not start the calibration by itself once every board is connected (use C instead)")
+    ap.add_argument("--calib-delay", type=float, default=10, help="v3: seconds between 'all boards connected' and the calibration")
+    ap.add_argument("--calib-links", type=int, default=30, help="links that must be in before the boards count as connected")
+    ap.add_argument("--no-voice", action="store_true", help="no spoken announcements")
     ap.add_argument("--late", type=float, default=0.1, help="seconds to wait for late packets before a time bin is used")
     ap.add_argument("--send")
     ap.add_argument("--udp", type=int)
@@ -229,12 +388,15 @@ def main():
     torch.set_num_threads(a.threads)
     model, ckpt = load_checkpoint(a.model)
     offset = None
-    if ckpt["args"].get("norm") == "empty":
-        if not a.empty_room:
-            raise SystemExit("this model is calibrated with an empty room: give today's empty-room .bin with --empty-room")
+    if ckpt["args"].get("norm") == "empty" and a.empty_room:
         offset = empty_room_baseline(str(Path(a.empty_room).resolve()))
         print(f"empty-room calibration from {a.empty_room}", flush=True)
-    pipe = StreamingPipeline(model, late_s=a.late if not a.replay else 0.03, offset=offset)
+    pipe = StreamingPipeline(model, late_s=a.late if not a.replay else 0.03, offset=offset,
+                             calibrate_on_request=not (a.auto_calib or a.replay))
+    commands = start_command_reader()
+    announced = None
+    speaker = Speaker(enabled=not (a.no_voice or a.replay))
+    guide = Guide(pipe, speaker, a)
     bg_path = ROOT / "weights" / "reference_view.jpg"
     bg = cv2.imread(str(bg_path)) if bg_path.exists() else None
     background = cv2.resize(bg, VIEW) if bg is not None else np.full((VIEW[1], VIEW[0], 3), 40, np.uint8)
@@ -267,6 +429,16 @@ def main():
             behind = (t0 - wall_start) - (t - first_t) / a.speed
             max_behind = max(max_behind, behind)
         outs = pipe.drain(t, behind=behind > 0.1)
+        while commands:  # typed in the terminal: c / e + Enter
+            handle_key(commands.pop(0), pipe, a)
+        guide.update(t)
+        if pipe.phase == "running" and pipe.needs_empty_room and pipe.capture_packets and not pipe.fixed_offset:
+            path = save_empty_room(pipe, a)
+            pipe.capture_packets = []
+            print(f"empty room measured and saved to {path} (reuse it with --empty-room)", flush=True)
+        if pipe.phase != announced:
+            announced = pipe.phase
+            print(f"[{time.strftime('%H:%M:%S')}] {pipe.status()[0] or 'running'}", flush=True)
         if not outs and not (pipe.calibrating and t0 - last_draw > 0.1):
             continue
         last_draw = t0
@@ -282,9 +454,13 @@ def main():
             if writer is not None:
                 writer.write(draw(background, out, pipe, step_ms))
         if not a.no_window:
-            cv2.imshow("CSI skeleton", draw(background, last_out, pipe, step_ms))
-            if cv2.waitKey(1) & 0xFF == 27:
+            cv2.imshow("CSI skeleton", draw(background, last_out if pipe.running else None, pipe, step_ms, guide.note(t)))
+            key = cv2.waitKey(1) & 0xFF
+            if key == 27:
                 break
+            if key != 255:
+                handle_key(chr(key), pipe, a)
+    speaker.close()
     if recorder is not None:
         recorder.close()
     if writer is not None:

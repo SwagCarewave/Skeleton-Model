@@ -26,7 +26,12 @@ python csi_v2_receiver.py --session empty_today --duration 120 --no-csv
 # 실시간 (권장): 수집 프로그램(csi_v2_receiver.py)은 끄고, 모델이 ESP의 UDP 5005번을 직접 받음. 디스크에 아무것도 저장하지 않음
 .venv\Scripts\python.exe scripts\realtime.py --udp 5005 --empty-room <empty_today_raw.bin 경로>
 
-# 이전 모델(v3, 처음 10초 서 있기로 보정)
+# 빈 방 파일 없이 시작하면: 준비되었을 때 화면에서 E(또는 터미널에 e + Enter) -> 30초 안에 퇴장 -> 2분 측정 -> 시작.
+# 측정한 빈 방은 outputs\empty_room\에 저장되어 다음에 --empty-room으로 다시 쓸 수 있음
+.venv\Scripts\python.exe scripts\realtime.py --udp 5005
+
+# 이전 모델(v3, 서 있기로 보정): 링크 30개가 모두 들어오면(마지막 ESP를 꽂으면) 음성 안내 후 10초 뒤 자동으로 10초 보정.
+# 언제든 C(또는 c + Enter)로 다시 보정. 대기 시간은 --calib-delay, 음성 끄기는 --no-voice
 .venv\Scripts\python.exe scripts\realtime.py --udp 5005 --model outputs\runs\v3_posture\model.pt
 
 # 모델은 이 노트북에서 돌리고, 받은 패킷을 그대로 서버(AWS 등)에도 복사 전송
@@ -67,6 +72,31 @@ UDP 패킷 하나에는 `.bin` 레코드에서 `[pc_time][length]`를 뺀 원본
 ```
 
 현재 기본 모델은 `outputs/runs/v3_posture/model.pt`입니다. 동작 판정은 CSI 변화량, 예측 스켈레톤의 몸통 기울기, 몸 중심, 관절 속도를 함께 보고, 학습할 때 걷기와 누워있기를 섞으면 벌점을 받습니다.
+
+### v5 (빈 방 보정, 발표·논문 기준 모델)
+
+```powershell
+.venv\Scripts\python.exe scripts\train.py --train 1 2 3 4 --val 5 --name v5_drift --epochs 20 --val-every 2 --motion-input --posture-head --confusion-weight 1.0 --norm empty --empty-file data/csi/17_n6_empty_raw.bin --drift-aug 2.5 --drift-sessions 1 2 3 --threads 4 --dropout 0.25 --noise 0.2 --link-drop 0.1
+```
+
+학습에 쓴 설정은 `model.pt` 안의 `args`에도 그대로 저장되어 있습니다. `outputs/dataset/session1~5.npz`, `test.npz`가 있으면 앞의 세 단계(YOLO 추출, 카메라 변환, 시간 맞춤)는 건너뛸 수 있습니다.
+
+### v7 (전시장 현장 적응 + 영역 안 사람 감지, 전시 서버에 배포한 모델)
+
+v5에서 이어서, 2026-11-11 전시장에서 음성 안내로 녹화한 데이터로 미세조정합니다. 영상이 없어 정답은 음성 안내 시각으로 붙이고(`adapt.py`의 `cue_labels`), 사람 감지 가중치(로지스틱 회귀, 30개 경로)도 같은 실행에서 `presence.json`으로 만듭니다.
+
+```powershell
+# 1) 녹화 (팀 서버에서 관찰 모드를 켜고 음성 안내, 끝나면 .bin을 내려받음)
+.venv\Scripts\python.exe scripts\guided_session.py --plan plans/venue_adapt.csv --out outputs/live/venue_01 --raw data/csi/venue_01_raw.bin --model csipose_tcn_v5_drift
+# 2) 미세조정 + 사람 감지 학습 (3번째 반복은 확인용으로 제외)
+.venv\Scripts\python.exe scripts\adapt.py --raw data/csi/venue_01_raw.bin --events outputs/live/venue_01_events.csv --name v7_venue --slow-lie-boost 1.0 --height-weight 1.0 --pose-weight 0.5
+# 3) 서버 저장소로 내보내기 (manifest의 sha256과 presence 가중치를 채움)
+.venv\Scripts\python.exe scripts\export_server_model.py --run v7_venue --name csipose_tcn_v7_venue --server ..\CareWave-Motion-State --title "ESP 6대 전신 13관절 + 행동 6종 (TCN v7_venue 전시장 적응)"
+```
+
+- v8(배포 안 함)은 v7에서 이어서 두 녹화를 함께 씁니다: `--base outputs/runs/v7_venue/model.pt --raw data/csi/venue_01_raw.bin,data/csi/venue_02_raw.bin --events outputs/live/venue_01_events.csv,outputs/live/venue_02_events.csv --name v8_venue` (나머지 인자는 v7과 같음).
+- v6(11/04 같은 방 다른 날 적응, 배포 안 함): `--raw data/csi/csi_mesh6_live_20261104_194006.bin --events outputs/live/adapt_01_events.csv --name v6_adapt`.
+- 같은 명령이라도 torch 버전, CPU, 스레드 수에 따라 가중치는 완전히 같게 나오지 않을 수 있습니다. 결과 수치는 각 폴더의 `result.json`, 학습 기록은 `outputs/live/v*_train.log`에 있습니다.
 
 노트북은 전원을 연결하고 다른 무거운 작업을 동시에 돌리지 마세요. 모델 하나에 전원 연결 시 약 10분, 배터리로는 40분 이상 걸렸습니다.
 

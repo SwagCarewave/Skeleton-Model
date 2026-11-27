@@ -3,21 +3,21 @@
 __pycache__/
 *.pyc
 
-# recordings: large, and the videos show the participants
-data/
+# recordings: raw .bin and videos are stored with Git LFS (see .gitattributes).
+# The repository is private: the videos show the participants.
+data/pose_raw/
 
-# generated outputs; only the current model is kept in the repository
+# generated outputs: keep the datasets, the live-session logs and the trained models
 outputs/*
+!outputs/dataset/
+!outputs/live/
 !outputs/runs/
 outputs/runs/*
 !outputs/runs/v3_posture/
-outputs/runs/v3_posture/*
-!outputs/runs/v3_posture/model.pt
-!outputs/runs/v3_posture/result.json
 !outputs/runs/v5_drift/
-outputs/runs/v5_drift/*
-!outputs/runs/v5_drift/model.pt
-!outputs/runs/v5_drift/result.json
+!outputs/runs/v6_adapt/
+!outputs/runs/v7_venue/
+!outputs/runs/v8_venue/
 
 # pose detector weights are downloaded by ultralytics (AGPL-3.0)
 weights/*.pt
